@@ -27,13 +27,31 @@ const STATIONS: Station[] = [
 ];
 
 function assemble(stations: Station[]): string {
+  // Station order is cooking order — broth, tare, noodles — so the list
+  // itself is checked, not just the words inside each step.
+  if (stations.length !== 3)
+    throw new Error(`recipe needs exactly 3 stations, got ${stations.length}`);
   for (const { step, mustMention } of stations) {
+    if (step.trim() !== step || step.length === 0)
+      throw new Error("every station step must be clean and non-empty");
+    // Steps carry no terminal punctuation of their own; the assembler owns
+    // the semicolons and the single closing full stop.
+    if (/[.;]$/.test(step))
+      throw new Error(`station step must not end in punctuation: ${step}`);
+    if (mustMention.length === 0)
+      throw new Error(`station step declares no quantities to protect: ${step}`);
     for (const token of mustMention) {
       if (!step.includes(token)) {
         throw new Error(`recipe step lost its quantity: ${token}`);
       }
     }
   }
+  // The tahini trick only works off the heat, and only once the broth
+  // exists: station 2 must say so, after station 1 has simmered.
+  if (!stations[0].step.startsWith("Simmer"))
+    throw new Error("the broth must simmer first");
+  if (!stations[1].step.startsWith("off heat"))
+    throw new Error("tahini goes in off the heat, or it splits");
   return stations.map((s) => s.step).join("; ") + ".";
 }
 
@@ -41,12 +59,16 @@ function assertGate(text: string): string {
   const problems: string[] = [];
   if (text.length === 0 || text.length > MAX_CHARS)
     problems.push(`length ${text.length} outside 1-${MAX_CHARS}`);
-  if (/[\r\n]/.test(text)) problems.push("not a single line");
+  if (/[\t\r\n]/.test(text)) problems.push("not a single line");
   if (text !== text.trim() || text.includes("  "))
     problems.push("padded or double-spaced");
   // One sentence: exactly one full stop, and it closes the line.
   if ((text.match(/\./g) ?? []).length !== 1 || !text.endsWith("."))
     problems.push("not exactly one sentence");
+  // Three stations means exactly two semicolons joining them.
+  if ((text.match(/;/g) ?? []).length !== 2)
+    problems.push("stations are not joined by exactly two semicolons");
+  if (!/^[A-Z]/.test(text)) problems.push("recipe must open with a capital");
   if (problems.length > 0) throw new Error(`ramen entry invalid: ${problems.join(", ")}`);
   return text;
 }
